@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>GML2-Q-OSS · 研究回放实验室</title>
+<style>
+@@STYLE@@
+main{padding:24px 0}
+#notes{min-height:1.6em}
+h2{margin:4px 0 9px}
+.controls{justify-content:flex-start;gap:8px}
+button,select{font:inherit;font-size:14px;padding:8px 13px;color:#184351;cursor:pointer;border-radius:8px;border:1px solid #bfd1d8;background:white}
+button:hover,select:hover{background:#e8f5f4}
+button[aria-pressed=true],#play{background:#076c64;color:white;border-color:#076c64}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d99348;outline-offset:2px}
+input[type=range]{accent-color:#076c64;flex:1;min-width:110px}
+.controls,.slider{margin-top:15px}
+.slider{gap:8px}
+#stamp{font-weight:600;color:#076c64}
+.tape{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;margin:12px 0 0}
+.ladder div{display:flex;height:10px;background:#e8eef2;margin:2px 0;align-items:center;justify-content:flex-end}
+.ladder .ask{justify-content:flex-start}
+.ladder span{background:#148a79;height:10px}
+.ladder .ask span{background:#cc5b39}
+.ladder td{padding:3px 4px}
+.ladder td:nth-child(2),.ladder td:nth-child(4){width:28%}
+.ladder td:nth-child(3),.ladder th:nth-child(3){text-align:center;color:#516575}
+#history td{padding:6px 4px}
+#scenarioBox{margin:18px 0 0}
+#delay{align-items:flex-end}
+#reading{font-size:26px;font-weight:600;color:#143648}
+small{font-size:13px;color:#516575}
+label{font-size:14px}
+output{display:block}
+[hidden]{display:none!important}
+@media(max-width:760px){.tape{grid-template-columns:100%;gap:15px}.slider{flex-wrap:wrap}#seek{order:5;flex-basis:100%}#stamp{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="row"><strong>GML2-Q　/　OSS　 0.2.0</strong><span class="badge">全合成行情 · 本地示例 · 未调用外部模型</span></div>
+<h1>研究回放实验室</h1>
+<p>同一段观察记录，五种后续行情。比较猜想提出、因子定稿和交付时还剩多少预测能力。</p>
+</div></header>
+<main class="wrap">
+<section>
+<div class="row"><div><div class="tag">01　流式观察</div><h2>先看前三天的行情</h2></div>
+<label>观察标的　<select id="asset" aria-label="观察标的"></select></label></div>
+<p>每个模拟日压缩为 10 帧，每帧间隔 30 秒。观察端接收 12 只合成标的，这里展示其中一只。</p>
+<div class="row slider">
+<button id="play" type="button">播放</button>
+<button id="prev" type="button">上一帧</button><button id="next" type="button">下一帧</button>
+<input id="seek" type="range" min="0" max="29" step="1" value="0" aria-label="观察进度">
+<output id="stamp"></output></div>
+<div class="tape">
+<div><h3>十档挂单量</h3><table class="ladder">
+<thead><tr><th>买量</th><th></th><th>档位</th><th></th><th>卖量</th></tr></thead>
+<tbody id="depth"></tbody></table></div>
+<div><h3>当日已看到的切片</h3><div class="scroll"><table>
+<thead><tr><th>秒</th><th>中间价</th><th>一档失衡</th><th>成交净量</th><th>委托净量</th></tr></thead>
+<tbody id="history"></tbody></table></div>
+<p id="notes"></p></div></div>
+</section>
+<section id="scenarioBox">
+<div class="tag">02　事后对照</div><h2>换一个市场情景，观察交付延迟的影响</h2>
+<p>第三天末登记同一条猜想。下方仅切换已完成的试验，延迟选项只改变原规则的评估窗口。</p>
+<div class="row controls" id="tabs">@@TABS@@</div>
+<div class="row controls" id="delay">
+<label>延迟模拟交易日　<select id="lag" aria-label="延迟模拟交易日"></select></label>
+<small id="range"></small><output id="reading" aria-live="polite"></output>
+</div><p>数值是五天平均 Brier 增益，正值说明相对固定概率基准的预测误差更小。没有扣除交易成本或估算收益。</p>
+</section>
+<noscript>当前环境未启用脚本。下方可查看默认短暂增强情景的完整结果。</noscript>
+@@PANELS@@
+</main>
+<footer class="wrap"><p>离线教学回放 · 种子 17 · 33 个模拟日。可自由回看，正式盲测请用命令行。情景由程序预先构造，不能据此推断真实市场规律。</p></footer>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+(()=>{
+"use strict";
+const el = id => document.getElementById(id);
+const [frames, windowsByScene] = JSON.parse(el('data').textContent);
+const panels = Array.from(document.querySelectorAll('[data-panel]'));
+const tabs = Array.from(document.querySelectorAll('[data-scenario]'));
+const num = v => v > 0 ? '+' + v : String(v);
+let scene = 0, timer = null;
+frames[0][3].forEach((r,i)=>el('asset').add(new Option(r[0],String(i))));
+windowsByScene[0].forEach((w,i)=>el('lag').add(new Option(String(w.delay),String(i))));
+function drawFrame(){
+ const k = Number(el('seek').value), j = Number(el('asset').value);
+ const [day,cut,note,all] = frames[k], row=all[j];
+ el('stamp').textContent = 'D0'+day+'　+'+(cut*30)+' 秒　'+(k+1)+' / '+frames.length;
+ el('notes').textContent = '观察记录　'+note;
+ let ladder='', lines='';
+ for(let a=0;a<10;a++){
+   const bid = row[5] && row[5][a], ask = row[6] && row[6][a];
+   ladder+='<tr><td>'+(bid??'—')+'</td><td><div><span style="width:'+bid/16+'%"></span></div></td><td>'+(a+1)+'</td><td><div class="ask"><span style="width:'+ask/16+'%"></span></div></td><td>'+(ask??'—')+'</td></tr>';
+ }
+ el('depth').innerHTML=ladder;
+ for(let i=k;i>=0 && frames[i][0]===day;i--){
+   const r=frames[i][3][j];
+   lines+='<tr><td>'+frames[i][1]*30+'</td><td>'+(r[1]===null?'—':r[1]/2)+'</td><td>'+(r[2]===null?'—':num(Math.round(r[2]*100))+'%')+'</td><td>'+num(r[3])+'</td><td>'+num(r[4])+'</td></tr>';
+ }
+ el('history').innerHTML=lines;
+}
+function selectScene(i){
+ scene=i;
+ panels.forEach((p,n)=>p.hidden=n!==i);
+ tabs.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
+ const w=windowsByScene[i][Number(el('lag').value)];
+ el('range').textContent='登记后第 '+w.start+'–'+w.end+' 日';
+ el('reading').textContent=(w.mean_gain>0?'+':'')+w.mean_gain.toFixed(4);
+}
+function stop(){clearInterval(timer);timer=null;el('play').textContent='播放'}
+function step(d){el('seek').value=String(Math.max(0,Math.min(frames.length-1,Number(el('seek').value)+d)));drawFrame()}
+el('play').onclick=()=>{
+ if(timer!==null){stop();return}
+ if(Number(el('seek').value)===frames.length-1)step(-frames.length);
+ el('play').textContent='暂停';
+ timer=setInterval(()=>{step(1);if(Number(el('seek').value)===frames.length-1)stop()},850);
+};
+el('prev').onclick=()=>{stop();step(-1)};
+el('next').onclick=()=>{stop();step(1)};
+el('seek').oninput=()=>{stop();drawFrame()};
+el('asset').onchange=drawFrame;
+el('lag').onchange=()=>selectScene(scene);
+tabs.forEach((b,i)=>b.onclick=()=>selectScene(i));
+drawFrame();
+selectScene(0);
+})();
+</script>
+</body>
+</html>

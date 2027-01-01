@@ -10,3 +10,19 @@ __pycache__/
 data/
 runs/
 private/
+# Local observer/miner file exchange
+mailboxes/
+*.request.json
+*.response.json
+
+# Untracked inputs, derived days and controller receipts
+*.parquet
+*.jsonl
+*.part
+*.arrow
+*.feather
+[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].json
+q[0-9]*.json
+round-*.json
+manifest.json
+report.json

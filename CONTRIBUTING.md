@@ -1,6 +1,6 @@
 # Contributing
 
-The intended scope is reproducible synthetic-data engineering. Do not add live trading connections, private datasets, access tokens, proprietary logs, or paid API requirements to core tests.
+The intended scope is reproducible research engineering with synthetic tests. Do not add live trading connections, private datasets, access tokens, proprietary logs, or paid API requirements to core tests.
 
 1. State the invariant or bug and the scope of input data.
 2. Add a small deterministic failing test using fictitious identifiers before changing behavior.
